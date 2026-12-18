@@ -1,8 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src &#x27;none&#x27;; style-src &#x27;unsafe-inline&#x27;; script-src &#x27;sha256-U4hGR0ht/jOrd6W2MstUibIG2QAOhNF1g/Sm2Uq0YkU=&#x27;; connect-src &#x27;self&#x27;"><meta name="robots" content="noindex"><title>Budget</title><style>body{margin:0;padding:16px;background:#03050a;color:#eef2fa;font:16px/1.4 system-ui,sans-serif;display:grid;gap:12px;align-content:start}section{display:grid;gap:2px;padding:12px 14px;border:1px solid #2a3142;border-radius:14px}b{font-size:30px}small{color:#aab4cc}.bar{display:flex;gap:2px;height:10px;border-radius:5px;overflow:hidden;margin-top:6px}.bar i{display:block}input,button{font:inherit;padding:10px;border-radius:10px;border:1px solid #2a3142;background:#0b1020;color:inherit}form{display:grid;gap:10px}</style></head><body><form id="form"><label for="pass">Passphrase</label><input id="pass" type="password" autocomplete="current-password"><label><input id="keep" type="checkbox" checked> Keep it on this phone</label><button>Open</button></form><small id="note"></small><script>// The script of the locked phone page: asks for the passphrase, opens the sealed page with it and shows it.
-// The same file runs under node in the tests; there `document` is missing, so only `unlock` is exported.
-// Format: openssl enc -aes-256-cbc -pbkdf2 -iter ITER (Salted__ + 8-byte salt + data), the plain text starting with MAGIC.
-const ITER = 600000, MAGIC = "COCKPIT-PHONE-1\n";
-// Opens the sealed text (base64) with the passphrase; throws when the passphrase is wrong.
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src &#x27;none&#x27;; style-src &#x27;unsafe-inline&#x27;; script-src &#x27;sha256-KZ7h4ysC8YYvTvmS2CazQNvvwtrNo/J+B4r07+iG36E=&#x27;; connect-src &#x27;self&#x27;"><meta name="robots" content="noindex"><title>Budget</title><style>body{margin:0;padding:16px;background:#03050a;color:#eef2fa;font:16px/1.4 system-ui,sans-serif;display:grid;gap:12px;align-content:start}section{display:grid;gap:2px;padding:12px 14px;border:1px solid #2a3142;border-radius:14px}b{font-size:30px}small{color:#aab4cc}.bar{display:flex;gap:2px;height:10px;border-radius:5px;overflow:hidden;margin-top:6px}.bar i{display:block}input,button{font:inherit;padding:10px;border-radius:10px;border:1px solid #2a3142;background:#0b1020;color:inherit}form{display:grid;gap:10px}</style></head><body><form id="form"><label for="pass">Passphrase</label><input id="pass" type="password" autocomplete="current-password"><label><input id="keep" type="checkbox" checked> Keep it on this phone</label><button>Open</button></form><small id="note"></small><script>const ITER = 600000, MAGIC = "COCKPIT-PHONE-1\n";
 async function unlock(sealed, pass) {
   const raw = Uint8Array.from(atob(sealed.trim()), c => c.charCodeAt(0));
   if (new TextDecoder().decode(raw.slice(0, 8)) !== "Salted__") throw new Error("not a sealed page");
@@ -18,13 +14,11 @@ async function unlock(sealed, pass) {
   if (!text.startsWith(MAGIC)) throw new Error("wrong passphrase");
   return text.slice(MAGIC.length);
 }
-// Puts the opened page in place of the lock screen: its styles and its body (never run as script), and the remembered person tab.
 function show(html) {
   const page = new DOMParser().parseFromString(html, "text/html"), style = document.createElement("style");
   style.textContent = [...page.querySelectorAll("style")].map(s => s.textContent).join("\n");
   document.head.append(style);
   document.body.replaceChildren(...page.body.childNodes);
-  // With several people the page has radio tabs (CSS only); the phone remembers which one was last chosen.
   const radios = [...document.querySelectorAll('input[name="who"]')], kept = localStorage.getItem("cockpit-who"), hit = radios.find(r => r.value === kept);
   if (hit) hit.checked = true;
   for (const r of radios) r.addEventListener("change", () => localStorage.setItem("cockpit-who", r.value));
@@ -34,7 +28,6 @@ function show(html) {
   forget.addEventListener("click", () => { localStorage.removeItem("cockpit-phone"); location.reload(); });
   document.body.append(forget);
 }
-// Fetches the sealed text fresh (never from the browser's cache); offline, the last copy fetched is used. It is unreadable without the passphrase.
 async function fetchSealed() {
   try {
     const r = await fetch("data.txt?t=" + Date.now(), { cache: "no-store" });
@@ -48,7 +41,6 @@ async function fetchSealed() {
     throw e;
   }
 }
-// Wires the lock screen: tries the kept passphrase first, then waits for the form.
 function start() {
   const form = document.getElementById("form"), note = document.getElementById("note");
   const attempt = async (pass, keep) => {
