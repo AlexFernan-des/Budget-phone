@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src &#x27;none&#x27;; style-src &#x27;unsafe-inline&#x27;; script-src &#x27;sha256-Kr5LvWv6XVKb06+28OzljWGj27Y8NwfXyEk83H6QkG0=&#x27;; connect-src &#x27;self&#x27;"><meta name="robots" content="noindex"><title>Budget</title><style>body{margin:0;padding:16px;background:#03050a;color:#eef2fa;font:16px/1.4 system-ui,sans-serif;display:grid;gap:12px;align-content:start}section{display:grid;gap:2px;padding:12px 14px;border:1px solid #2a3142;border-radius:14px}b{font-size:30px}small{color:#aab4cc}.bar{display:flex;gap:2px;height:10px;border-radius:5px;overflow:hidden;margin-top:6px}.bar i{display:block}input,button{font:inherit;padding:10px;border-radius:10px;border:1px solid #2a3142;background:#0b1020;color:inherit}form{display:grid;gap:10px}</style></head><body><form id="form"><label for="pass">Passphrase</label><input id="pass" type="password" autocomplete="current-password"><label><input id="keep" type="checkbox" checked> Keep it on this phone</label><button>Open</button></form><small id="note"></small><script>const ITER = 600000, MAGIC = "COCKPIT-PHONE-1\n";
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src &#x27;none&#x27;; style-src &#x27;unsafe-inline&#x27;; script-src &#x27;sha256-yggntSwkkKnm7HIhrjsFE1W1/L0UFPl6ZQPdzpA4CKI=&#x27;; connect-src &#x27;self&#x27;"><meta name="robots" content="noindex"><title>Budget</title><style>body{margin:0;padding:16px;background:#03050a;color:#eef2fa;font:16px/1.4 system-ui,sans-serif;display:grid;gap:12px;align-content:start}section{display:grid;gap:2px;padding:12px 14px;border:1px solid #2a3142;border-radius:14px}b{font-size:30px}small{color:#aab4cc}.bar{display:flex;gap:2px;height:10px;border-radius:5px;overflow:hidden;margin-top:6px}.bar i{display:block}input,button{font:inherit;padding:10px;border-radius:10px;border:1px solid #2a3142;background:#0b1020;color:inherit}form{display:grid;gap:10px}</style></head><body><form id="form"><label for="pass">Passphrase</label><input id="pass" type="password" autocomplete="current-password"><label><input id="keep" type="checkbox" checked> Keep it on this phone</label><button>Open</button></form><small id="note"></small><script>const ITER = 600000, MAGIC = "COCKPIT-PHONE-1\n";
 async function unlock(sealed, pass) {
   const raw = Uint8Array.from(atob(sealed.trim()), c => c.charCodeAt(0));
   if (new TextDecoder().decode(raw.slice(0, 8)) !== "Salted__") throw new Error("not a sealed page");
@@ -14,14 +14,39 @@ async function unlock(sealed, pass) {
   if (!text.startsWith(MAGIC)) throw new Error("wrong passphrase");
   return text.slice(MAGIC.length);
 }
+const settled = (names, kept) => names.length < 2 ? "" : names.includes(kept) ? kept : null;
 function show(html, keep) {
   const page = new DOMParser().parseFromString(html, "text/html"), style = document.createElement("style");
   style.textContent = [...page.querySelectorAll("style")].map(s => s.textContent).join("\n");
   document.head.append(style);
+  const names = [...page.querySelectorAll('input[name="who"]')].map(r => r.value), who = settled(names, localStorage.getItem("cockpit-who"));
+  if (who !== null) return place(page, who);
+  const list = document.createElement("form"), title = document.createElement("label");
+  title.textContent = "Whose budget? It stays chosen until the passphrase is typed again.";
+  list.append(title);
+  for (const name of names) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = name;
+    b.addEventListener("click", () => { if (keep) localStorage.setItem("cockpit-who", name); place(page, name); });
+    list.append(b);
+  }
+  document.body.replaceChildren(list);
+}
+function place(page, who) {
   document.body.replaceChildren(...page.body.childNodes);
-  const radios = [...document.querySelectorAll('input[name="who"]')], kept = localStorage.getItem("cockpit-who"), hit = radios.find(r => r.value === kept);
-  if (hit) hit.checked = true;
-  if (keep && !hit) for (const r of radios) r.addEventListener("change", () => { if (!localStorage.getItem("cockpit-who")) localStorage.setItem("cockpit-who", r.value); });
+  if (who) {
+    for (const r of [...document.querySelectorAll('input[name="who"]')]) {
+      if (r.value === who) { r.checked = true; continue; }
+      const view = document.getElementById("v" + r.id.slice(1));
+      if (view) view.remove();
+      r.remove();
+    }
+    const nav = document.querySelector("nav.who"), tag = document.createElement("small");
+    if (nav) nav.remove();
+    tag.textContent = "Shown for " + who;
+    document.body.prepend(tag);
+  }
   const forget = document.createElement("small");
   forget.textContent = "Forget the passphrase and the person on this phone";
   forget.style.textDecoration = "underline";
@@ -50,15 +75,15 @@ function start() {
       if (keep) localStorage.setItem("cockpit-phone", pass);
       show(html, keep);
     } catch (e) {
-      if (e.message === "wrong passphrase") localStorage.removeItem("cockpit-phone");
+      if (e.message === "wrong passphrase") { localStorage.removeItem("cockpit-phone"); localStorage.removeItem("cockpit-who"); }
       note.textContent = e.message === "wrong passphrase" ? "Wrong passphrase." : "This page could not be opened (no connection?).";
       form.hidden = false;
     }
   };
-  form.addEventListener("submit", e => { e.preventDefault(); attempt(document.getElementById("pass").value, document.getElementById("keep").checked); });
+  form.addEventListener("submit", e => { e.preventDefault(); localStorage.removeItem("cockpit-who"); attempt(document.getElementById("pass").value, document.getElementById("keep").checked); });
   const kept = localStorage.getItem("cockpit-phone");
   if (kept) { form.hidden = true; attempt(kept, true); }
 }
 if (typeof document !== "undefined") start();
-if (typeof module !== "undefined") module.exports = { unlock };
+if (typeof module !== "undefined") module.exports = { unlock, settled };
 </script></body></html>
