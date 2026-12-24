@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src &#x27;none&#x27;; style-src &#x27;unsafe-inline&#x27;; script-src &#x27;sha256-AHXgxmWybCLII4ABmN805OWHedESkZcIYk0efAD61Nc=&#x27;; connect-src &#x27;self&#x27;; img-src &#x27;self&#x27;; manifest-src &#x27;self&#x27;"><meta name="robots" content="noindex"><title>Budget</title><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#03050a"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="icon" type="image/png" sizes="192x192" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><style>body{margin:0;padding:16px;background:#03050a;color:#eef2fa;font:16px/1.4 system-ui,sans-serif;display:grid;gap:12px;align-content:start}section{display:grid;gap:2px;padding:12px 14px;border:1px solid #2a3142;border-radius:14px}b{font-size:30px}small{color:#aab4cc}.bar{display:flex;gap:2px;height:10px;border-radius:5px;overflow:hidden;margin-top:6px}.bar i{display:block}input,button{font:inherit;padding:10px;border-radius:10px;border:1px solid #2a3142;background:#0b1020;color:inherit}form{display:grid;gap:10px}</style></head><body><form id="form"><label for="pass">Passphrase</label><input id="pass" type="password" autocomplete="current-password"><label><input id="keep" type="checkbox" checked> Keep it on this phone</label><button>Open</button></form><small id="note"></small><script>const ITER = 600000, MAGIC = "COCKPIT-PHONE-1\n";
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src &#x27;none&#x27;; style-src &#x27;unsafe-inline&#x27;; script-src &#x27;sha256-6hWxwmaeUfs9Z855uyZIXU/NrUod6ohIYJQCfG9qyD8=&#x27;; connect-src &#x27;self&#x27;; img-src &#x27;self&#x27;; manifest-src &#x27;self&#x27;"><meta name="robots" content="noindex"><title>Budget</title><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#03050a"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="icon" type="image/png" sizes="192x192" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><style>body{margin:0;padding:16px;background:#03050a;color:#eef2fa;font:16px/1.4 system-ui,sans-serif;display:grid;gap:12px;align-content:start}section{display:grid;gap:2px;padding:12px 14px;border:1px solid #2a3142;border-radius:14px}b{font-size:30px}small{color:#aab4cc}.bar{display:flex;gap:2px;height:10px;border-radius:5px;overflow:hidden;margin-top:6px}.bar i{display:block}input,button{font:inherit;padding:10px;border-radius:10px;border:1px solid #2a3142;background:#0b1020;color:inherit}form{display:grid;gap:10px}</style></head><body><form id="form"><label for="pass">Passphrase</label><input id="pass" type="password" autocomplete="current-password"><label><input id="keep" type="checkbox" checked> Keep it on this phone</label><button>Open</button></form><small id="note"></small><script>const ITER = 600000, MAGIC = "COCKPIT-PHONE-1\n";
 async function unlock(sealed, pass) {
   const raw = Uint8Array.from(atob(sealed.trim()), c => c.charCodeAt(0));
   if (new TextDecoder().decode(raw.slice(0, 8)) !== "Salted__") throw new Error("not a sealed page");
@@ -15,6 +15,10 @@ async function unlock(sealed, pass) {
   return text.slice(MAGIC.length);
 }
 const settled = (names, kept) => names.length < 2 ? "" : names.includes(kept) ? kept : null;
+function stale(built, now) {
+  const days = Math.floor((now - new Date(built.replace(" ", "T"))) / 864e5);
+  return days >= 3 ? "▲ Not updated for " + days + " days" : "";
+}
 function show(html, keep) {
   const page = new DOMParser().parseFromString(html, "text/html"), style = document.createElement("style");
   style.textContent = [...page.querySelectorAll("style")].map(s => s.textContent).join("\n");
@@ -47,6 +51,12 @@ function place(page, who) {
     tag.textContent = "Shown for " + who;
     document.body.prepend(tag);
   }
+  const built = document.querySelector("[data-built]"), old = built ? stale(built.getAttribute("data-built"), new Date()) : "";
+  if (old) {
+    const warning = document.createElement("strong");
+    warning.textContent = old;
+    document.body.prepend(warning);
+  }
   const again = document.createElement("small"), forget = document.createElement("small");
   again.textContent = "Load the latest figures";
   again.style.textDecoration = "underline";
@@ -54,7 +64,8 @@ function place(page, who) {
   forget.textContent = "Forget the passphrase and the person on this phone";
   forget.style.textDecoration = "underline";
   forget.addEventListener("click", () => { localStorage.removeItem("cockpit-phone"); localStorage.removeItem("cockpit-who"); location.reload(); });
-  document.body.append(again, forget);
+  document.body.prepend(again);
+  document.body.append(forget);
 }
 async function fetchSealed() {
   try {
@@ -88,5 +99,5 @@ function start() {
   if (kept) { form.hidden = true; attempt(kept, true); }
 }
 if (typeof document !== "undefined") start();
-if (typeof module !== "undefined") module.exports = { unlock, settled };
+if (typeof module !== "undefined") module.exports = { unlock, settled, stale };
 </script></body></html>
